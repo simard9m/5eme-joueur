@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="fr-CA">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Le cinquième joueur</title><link rel="stylesheet" href="/style.css"></head>
+<body>
+<header><div><p class="eyebrow">COMMANDER · PROTOTYPE 0.2.0</p><h1>Le cinquième joueur</h1></div><button id="setup" class="secondary">Nouvelle partie</button></header>
+<main><div class="status"><span id="status" role="status">Connexion au serveur…</span><span id="game-id"></span></div><section id="players" class="players" aria-label="Points de vie"></section>
+<section class="journal"><div class="journal-head"><h2>Journal de la partie</h2><button id="undo" class="secondary" disabled>Annuler le dernier changement</button></div><p class="hint">Le journal fournira des événements structurés au futur commentateur.</p><ol id="events"></ol></section></main>
+<dialog id="dialog"><form id="setup-form"><h2>Nouvelle partie</h2><p>Chaque joueur commencera à 40 PV. Sélectionne des profils et leurs decks ou utilise le mode invité. L'ancienne partie restera enregistrée.</p><label for="player-count">Nombre de joueurs</label><select id="player-count" name="player-count"><option value="2">2 joueurs</option><option value="4" selected>4 joueurs</option></select><div id="setup-status" class="hint" role="status"></div><div id="fields"></div><div class="dialog-actions"><button type="button" id="cancel" class="secondary">Annuler</button><button type="submit">Commencer</button></div></form></dialog>
+<script src="/app.js" defer></script></body></html>

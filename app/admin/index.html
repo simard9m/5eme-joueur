@@ -1,0 +1,224 @@
+<!doctype html><html lang="fr-CA"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Administration · Le cinquième joueur</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/admin.css?v=3"><style>
+#audio-panel{margin-bottom:16px;min-width:0}
+#audio-panel .audio-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+#audio-panel .audio-state{font-size:.78rem;font-weight:650;border:1px solid var(--line);background:var(--bg);color:var(--muted);padding:6px 11px;border-radius:999px;display:inline-flex;align-items:center;gap:7px}
+#audio-panel .audio-state::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor;flex-shrink:0}
+#audio-panel .audio-state[data-state="running"]{color:var(--accent);border-color:var(--accent)}
+#audio-panel .audio-state[data-state="starting"],#audio-panel .audio-state[data-state="stopping"]{color:#f2cf91;border-color:#88774d}
+#audio-panel .audio-state[data-state="error"],#audio-panel .audio-state[data-state="unknown"]{color:#ffb6a9}
+#audio-panel .audio-layout{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:20px;margin-top:16px}
+#audio-panel .audio-controls,#audio-panel .audio-details{min-width:0}
+#audio-panel .audio-device-row{display:flex;gap:8px;align-items:stretch;margin-top:6px}
+#audio-panel .audio-device-row select{flex:1;min-width:0;margin:0}
+#audio-panel .audio-device-row button{flex-shrink:0}
+#audio-panel .audio-consent{align-items:flex-start;line-height:1.5;margin:16px 0 12px}
+#audio-panel .audio-consent input{flex-shrink:0;margin:3px 0 0;accent-color:var(--accent)}
+#audio-panel .audio-actions button{flex:1;min-width:140px}
+#audio-panel #audio-stop:not(:disabled){background:#633d3b;color:#ffded7;border-color:#a9655d}
+#audio-panel .audio-metrics{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#audio-panel .audio-metrics>div{background:var(--bg);border:1px solid var(--line);padding:12px;border-radius:8px}
+#audio-panel .audio-metrics span,#audio-panel .audio-label{font-size:.8rem;color:var(--muted);display:block}
+#audio-panel .audio-metrics strong{display:block;font-size:1.6rem;margin-top:4px;font-variant-numeric:tabular-nums}
+#audio-panel .audio-transcript{border:1px solid var(--line);background:var(--bg);padding:12px;border-radius:8px;min-height:68px;overflow-wrap:anywhere;white-space:pre-wrap;font-size:.9rem;line-height:1.5}
+#audio-panel .audio-error{color:#ffb6a9;font-size:.85rem;overflow-wrap:anywhere;white-space:pre-wrap}
+#audio-panel .audio-history{border-top:1px solid var(--line);margin-top:16px;padding-top:14px}
+#audio-panel .audio-history h3{margin:0;font-size:.95rem}
+#audio-panel .audio-history ol{max-height:240px}
+#audio-panel .audio-history li{align-items:baseline;overflow-wrap:anywhere}
+#audio-panel .audio-history li span{min-width:0;white-space:pre-wrap}
+#audio-panel .audio-history li time{font-size:.75rem}
+@media(max-width:700px){#audio-panel .audio-layout{grid-template-columns:1fr;gap:12px}}
+@media(max-width:400px){#audio-panel .audio-device-row{flex-direction:column}#audio-panel .audio-history li{flex-direction:column;gap:3px}}
+</style></head><body>
+<header><div><p class="eyebrow">LE CINQUIÈME JOUEUR · V0.2.0</p><h1>Administration</h1></div><a href="/" class="nav">Ouvrir le tracker ↗</a></header>
+<main><div id="admin-status" class="toast-region" aria-label="Notifications"></div><section class="stats"><article><span>Profils actifs</span><strong id="profile-count">—</strong></article><article><span>Decks disponibles</span><strong id="deck-count">—</strong></article><article><span>Partie active</span><strong id="active-game">—</strong></article></section>
+<section id="audio-panel" class="admin-panel" aria-labelledby="audio-heading">
+  <div class="audio-head">
+    <div><p class="eyebrow">SPEECH-TO-TEXT · WHISPER SMALL</p><h2 id="audio-heading">Reconnaissance vocale</h2></div>
+    <span id="audio-state" class="audio-state" data-state="unknown" role="status">Connexion…</span>
+  </div>
+  <p class="hint">Le microphone de l’ordinateur hôte capte les conversations. Les transcriptions sont enregistrées localement dans SQLite.</p>
+  <div class="audio-layout">
+    <div class="audio-controls">
+      <label for="audio-device">Microphone et interface audio</label>
+      <div class="audio-device-row">
+        <select id="audio-device" disabled><option value="">Choisir un microphone</option></select>
+        <button id="audio-refresh" type="button" class="secondary" aria-label="Actualiser les microphones">Actualiser</button>
+      </div>
+      <p class="hint">Pour le Blue Yeti testé, privilégier MME (44 100 Hz). Les numéros de périphériques peuvent changer.</p>
+      <label class="check audio-consent"><input id="audio-consent" type="checkbox"> Tous les joueurs présents acceptent la capture et la conservation locale des transcriptions de cette partie.</label>
+      <div class="actions audio-actions">
+        <button id="audio-start" type="button" disabled>Démarrer l’écoute</button>
+        <button id="audio-stop" type="button" class="secondary" disabled>Arrêter l’écoute</button>
+      </div>
+      <p id="audio-message" class="hint" role="status">Vérification du service audio…</p>
+      <p id="audio-error" class="audio-error" role="alert" hidden></p>
+    </div>
+    <div class="audio-details">
+      <div class="audio-metrics">
+        <div><span>Partie liée à la session</span><strong id="audio-game">—</strong></div>
+        <div><span>Transcriptions de la session</span><strong id="audio-count">—</strong></div>
+      </div>
+      <p class="audio-label">Dernière transcription de la session</p>
+      <div id="audio-last" class="audio-transcript">Aucune transcription.</div>
+    </div>
+  </div>
+  <div class="audio-history">
+    <div class="audio-head"><h3>Historique récent</h3><span id="audio-history-game" class="hint">Partie active</span></div>
+    <p id="audio-history-note" class="hint" role="status"></p>
+    <ol id="audio-history-list" aria-label="Transcriptions récentes"><li>Aucune transcription.</li></ol>
+  </div>
+</section>
+
+<div class="admin-grid"><section class="admin-panel"><h2>Joueurs</h2><p class="hint">Crée un profil permanent par joueur. Les profils archivés ne sont plus proposés dans le tracker.</p><form id="profile-form"><label>Nom du joueur<input id="profile-name" maxlength="60" required></label><label class="check"><input type="checkbox" id="profile-archived"> Archivé</label><div class="actions"><button id="save-profile">Ajouter le joueur</button><button type="button" id="cancel-profile" class="secondary" hidden>Annuler</button></div></form><div id="profile-list" class="library-list"></div></section>
+<section class="admin-panel"><h2>Bibliothèque de decks</h2><p class="hint">Colle une decklist exportée ou charge un fichier texte. Clique sur Analyser après avoir enregistré ou modifié un deck.</p><form id="deck-form"><label>Propriétaire<select id="deck-owner" required></select></label><label>Nom du deck<input id="deck-name" required maxlength="60" placeholder="Ex. : Mon deck Zenos"></label><label>Commandant(s)<input id="deck-commander" maxlength="120" placeholder="Ex. : Zenos yae Galvus"></label><label>Decklist<textarea id="deck-list" required maxlength="100000" rows="9" placeholder="1 Sol Ring&#10;1 Arcane Signet&#10;10 Swamp"></textarea></label><label>Importer un fichier .txt<input type="file" id="deck-file" accept=".txt,text/plain"></label><label class="check"><input type="checkbox" id="deck-archived"> Archivé</label><div class="actions"><button id="save-deck">Enregistrer le deck</button><button type="button" id="cancel-deck" class="secondary" hidden>Annuler</button></div></form><div id="deck-library" class="library-list"></div></section></div>
+<section class="admin-panel future"><h2>Commentateur IA</h2><p class="hint">À venir : construction du contexte, modèle LLM, personnalités et synthèse vocale. La reconnaissance vocale locale est disponible ci-dessus.</p></section></main><script src="/admin.js?v=3" defer></script><script>
+(() => {
+  'use strict';
+  const byId = id => document.getElementById('audio-' + id);
+  const ui = Object.fromEntries(['state','device','refresh','consent','start','stop','message','error','game','count','last','history-game','history-note','history-list'].map(id => [id, byId(id)]));
+  const labels = {idle:'À l’arrêt', starting:'Démarrage…', running:'En écoute', stopping:'Arrêt en cours…', error:'Erreur', unknown:'État inconnu'};
+  const notes = {idle:'Prêt à démarrer. Les transcriptions déjà sauvegardées sont conservées.', starting:'Chargement du modèle et ouverture du microphone…', running:'Capture active sur l’ordinateur hôte.', stopping:'Arrêt du microphone et traitement des derniers segments…', error:'Le service a signalé une erreur.', unknown:'Impossible de confirmer l’état du microphone. Vérifie le serveur.'};
+  let snapshot = null, statusError = '', actionError = '', deviceError = '';
+  let commanding = false, polling = false, loadingDevices = false, epoch = 0;
+  let historyAt = 0, historyKey = '', historyLoaded = false;
+  const endpoint = '/api/admin/audio';
+
+  async function request(url, method = 'GET', body) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    try {
+      const options = {method, cache:'no-store', signal:controller.signal};
+      if (body !== undefined) { options.headers = {'Content-Type':'application/json'}; options.body = JSON.stringify(body); }
+      const response = await fetch(url, options);
+      let data;
+      try { data = await response.json(); } catch { throw new Error('Réponse invalide du serveur (' + response.status + ').'); }
+      if (!response.ok) throw new Error(typeof data.detail === 'string' ? data.detail : 'Erreur HTTP ' + response.status + '.');
+      return data;
+    } catch (error) {
+      if (error.name === 'AbortError') throw new Error('Le serveur ne répond pas dans le délai prévu.');
+      throw error;
+    } finally { clearTimeout(timer); }
+  }
+
+  function render() {
+    const state = statusError || !snapshot ? 'unknown' : snapshot.state;
+    const safeState = Object.hasOwn(labels, state) ? state : 'unknown';
+    const canStart = safeState === 'idle' || safeState === 'error';
+    ui.state.textContent = labels[safeState];
+    ui.state.dataset.state = safeState;
+    ui.message.textContent = commanding ? 'Commande en cours…' : notes[safeState];
+    ui.device.disabled = commanding || loadingDevices || !canStart;
+    ui.refresh.disabled = commanding || loadingDevices;
+    ui.consent.disabled = commanding || !canStart;
+    ui.start.disabled = commanding || loadingDevices || !canStart || ui.device.value === '' || !ui.consent.checked;
+    ui.stop.disabled = commanding || !['starting','running','stopping','error','unknown'].includes(safeState) || safeState === 'stopping';
+    ui.game.textContent = snapshot?.game_id == null ? '—' : '#' + snapshot.game_id;
+    ui.count.textContent = snapshot?.transcript_count ?? '—';
+    ui.last.textContent = snapshot?.last_transcript || 'Aucune transcription.';
+    const errors = [actionError, statusError, deviceError, snapshot?.last_error].filter(Boolean);
+    ui.error.textContent = [...new Set(errors)].join('\n');
+    ui.error.hidden = !errors.length;
+  }
+
+  async function loadDevices() {
+    if (loadingDevices) return;
+    loadingDevices = true; render();
+    try {
+      const devices = await request(endpoint + '/devices');
+      if (!Array.isArray(devices)) throw new Error('Liste de microphones invalide.');
+      const selected = ui.device.value;
+      const placeholder = document.createElement('option');
+      placeholder.value = ''; placeholder.textContent = 'Choisir un microphone';
+      const options = devices.map(device => {
+        const option = document.createElement('option');
+        option.value = String(device.id);
+        option.textContent = `${device.name} — ${device.hostapi} (${Number(device.sample_rate).toLocaleString('fr-CA')} Hz) · #${device.id}`;
+        return option;
+      });
+      ui.device.replaceChildren(placeholder, ...options);
+      if (devices.some(d => String(d.id) === selected)) ui.device.value = selected;
+      else if (devices.some(d => d.id === snapshot?.input_device)) ui.device.value = String(snapshot.input_device);
+      deviceError = devices.length ? '' : 'Aucun microphone détecté.';
+    } catch (error) { deviceError = 'Microphones : ' + error.message; }
+    finally { loadingDevices = false; render(); }
+  }
+
+  async function loadHistory() {
+    try {
+      const data = await request('/api/admin/stt/transcripts');
+      const rows = Array.isArray(data.transcripts) ? data.transcripts.slice(-8).reverse() : [];
+      const key = JSON.stringify([data.game_id, rows]);
+      ui['history-game'].textContent = data.game_id == null ? 'Aucune partie active' : 'Partie #' + data.game_id + ' · 8 dernières au maximum';
+      ui['history-note'].textContent = '';
+      if (!historyLoaded || key !== historyKey) {
+        const entries = rows.map(row => {
+          const item = document.createElement('li');
+          const timestamp = document.createElement('time');
+          const date = new Date(row.ended_at);
+          timestamp.dateTime = row.ended_at;
+          timestamp.textContent = Number.isNaN(date.valueOf()) ? '—' : date.toLocaleTimeString('fr-CA');
+          const text = document.createElement('span'); text.textContent = row.text;
+          item.append(timestamp, text); return item;
+        });
+        if (!entries.length) { const item = document.createElement('li'); item.textContent = 'Aucune transcription pour cette partie.'; entries.push(item); }
+        ui['history-list'].replaceChildren(...entries);
+        historyKey = key; historyLoaded = true;
+      }
+    } catch (error) { ui['history-note'].textContent = 'Historique non actualisé : ' + error.message; }
+    finally { historyAt = Date.now(); }
+  }
+
+  async function poll() {
+    if (polling || commanding) return;
+    polling = true;
+    const version = epoch;
+    try {
+      const next = await request(endpoint + '/status');
+      if (version === epoch) {
+        snapshot = next; statusError = '';
+        if (['starting','running','stopping'].includes(next.state) && next.input_device != null && [...ui.device.options].some(o => o.value === String(next.input_device))) ui.device.value = String(next.input_device);
+        render();
+      }
+    } catch (error) {
+      if (version === epoch) { statusError = 'Statut : ' + error.message; render(); }
+    } finally { polling = false; }
+  }
+
+  let historyBusy = false;
+  async function pollHistory() {
+    if (historyBusy || commanding || Date.now() - historyAt < 3000) return;
+    historyBusy = true;
+    try { await loadHistory(); } finally { historyBusy = false; }
+  }
+
+  async function command(action) {
+    if (commanding) return;
+    if (action === 'start' && (ui.start.disabled || !ui.consent.checked || ui.device.value === '')) return;
+    const device = Number(ui.device.value);
+    commanding = true; epoch++; actionError = ''; render();
+    try {
+      snapshot = await request(endpoint + '/' + action, 'POST', action === 'start' ? {input_device:device} : undefined);
+      statusError = '';
+      if (action === 'start') ui.consent.checked = false;
+    } catch (error) {
+      actionError = 'Commande : ' + error.message;
+      statusError = 'État à confirmer après la commande.';
+    } finally {
+      commanding = false; render();
+      await poll();
+      historyAt = 0; await pollHistory();
+    }
+  }
+
+  ui.device.addEventListener('change', render);
+  ui.consent.addEventListener('change', render);
+  ui.refresh.addEventListener('click', loadDevices);
+  ui.start.addEventListener('click', () => command('start'));
+  ui.stop.addEventListener('click', () => command('stop'));
+  render();
+  poll().then(loadDevices);
+  pollHistory();
+  setInterval(() => { poll(); pollHistory(); }, 1000);
+})();
+</script></body></html>

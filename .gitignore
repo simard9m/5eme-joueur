@@ -1,0 +1,53 @@
+# Secrets et configuration locale
+.env
+.env.*
+!.env.example
+!.env.sample
+!.env.template
+.envrc
+
+# Environnements Python et Conda locaux
+/.venv/
+/venv/
+/.conda/
+
+# Caches et fichiers compilés Python
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Couverture et artefacts de build Python
+.coverage
+.coverage.*
+/htmlcov/
+/build/
+/dist/
+*.egg-info/
+
+# Données et sorties générées par le projet
+/data/
+*.sqlite
+*.sqlite3
+*.sqlite-journal
+*.sqlite-shm
+*.sqlite-wal
+*.sqlite3-journal
+*.sqlite3-shm
+*.sqlite3-wal
+/debug_audio/
+/llm_grounding_results.json
+/app/store.py.before-ui-patch
+*.log
+
+# Éditeurs et système
+/.vscode/
+/.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+Desktop.ini

@@ -18,7 +18,9 @@ class CommentaryEngine:
         store,
         poll_interval=POLL_INTERVAL,
         context_builder=build_llm_context,
-        generator=generate_commentary
+        generator=generate_commentary,
+        synthesizer=None,
+        player=None
     ):
 
         self.store = store
@@ -26,6 +28,10 @@ class CommentaryEngine:
 
         self.context_builder = context_builder
         self.generator = generator
+        if (synthesizer is None) != (player is None):
+            raise ValueError("Le synthétiseur et le lecteur doivent être fournis ensemble.")
+        self.synthesizer = synthesizer
+        self.player = player
 
         self.lock = threading.Lock()
         self.stop_event = threading.Event()
@@ -44,6 +50,10 @@ class CommentaryEngine:
         self.last_result = None
         self.last_reason = None
         self.last_error = None
+        self.tts_state = "idle" if self.synthesizer else "disabled"
+        self.spoken_count = 0
+        self.last_tts_error = None
+        self.last_tts_latency = None
 
 
     def status(self):
@@ -60,7 +70,11 @@ class CommentaryEngine:
                 "last_comment": self.last_comment,
                 "last_result": self.last_result,
                 "last_reason": self.last_reason,
-                "last_error": self.last_error
+                "last_error": self.last_error,
+                "tts_state": self.tts_state,
+                "spoken_count": self.spoken_count,
+                "last_tts_error": self.last_tts_error,
+                "last_tts_latency": self.last_tts_latency
             })
 
 
@@ -128,6 +142,10 @@ class CommentaryEngine:
             self.last_result = None
             self.last_reason = None
             self.last_error = None
+            self.tts_state = "idle" if self.synthesizer else "disabled"
+            self.spoken_count = 0
+            self.last_tts_error = None
+            self.last_tts_latency = None
 
             self.stop_event.clear()
 
@@ -168,6 +186,51 @@ class CommentaryEngine:
 
         return self.status()
 
+
+    def _speak(self, text, game_id):
+        if self.synthesizer is None:
+            return
+
+        def should_play():
+            return (not self.stop_event.is_set()
+                    and self.store.state()["game_id"] == game_id)
+
+        if not should_play():
+            return
+
+        with self.lock:
+            self.tts_state = "generating"
+            self.last_tts_error = None
+            self.last_tts_latency = None
+
+        try:
+            start = time.perf_counter()
+            audio = self.synthesizer(text)
+            elapsed = time.perf_counter() - start
+
+            with self.lock:
+                self.last_tts_latency = round(elapsed, 3)
+
+            # A stop or a new game during synthesis invalidates the audio.
+            if not should_play():
+                return
+
+            with self.lock:
+                self.tts_state = "playing"
+
+            if self.player(audio, should_play=should_play):
+                with self.lock:
+                    self.spoken_count += 1
+
+        except Exception as error:
+            # A TTS failure must not stop text commentary or the life tracker.
+            with self.lock:
+                self.last_tts_error = type(error).__name__
+            print("[TTS] Commentaire audio indisponible :", type(error).__name__)
+
+        finally:
+            with self.lock:
+                self.tts_state = "error" if self.last_tts_error else "idle"
 
     def _run(
         self,
@@ -333,6 +396,7 @@ class CommentaryEngine:
 
                     print("\n--- CINQUIÈME JOUEUR ---")
                     print(result["comment"])
+                    self._speak(result["comment"], game_id)
 
                 else:
 

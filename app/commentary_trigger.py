@@ -3,7 +3,7 @@ from collections import defaultdict
 
 
 MIN_LIFE_CHANGE = 10
-MIN_COMMENT_INTERVAL = 45
+MIN_COMMENT_INTERVAL = 20
 
 GAME_KEYWORDS = re.compile(
     r"\b("

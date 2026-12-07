@@ -23,6 +23,7 @@ from .llm_context import build_llm_context
 from .commentary import generate_commentary
 from groq import APIError, RateLimitError
 from .commentary_engine import CommentaryEngine
+from .tts_client import synthesize
 
 BASE = Path(__file__).resolve().parent
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
@@ -108,7 +109,11 @@ class LifeChange(GameAction):
 def create_app(db_path=None):
     store = GameStore(db_path or os.environ.get('GAME_DB', BASE.parent / 'data' / 'game.sqlite3'))
     audio_service = AudioService(store)
-    commentary_engine = CommentaryEngine(store)
+    commentary_engine = CommentaryEngine(
+        store,
+        synthesizer=synthesize,
+        player=audio_service.play_commentary
+    )
     app = FastAPI(title='Le cinquième joueur', version='0.2.0')
 
     @app.get('/api/game')

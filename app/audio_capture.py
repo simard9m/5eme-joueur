@@ -22,7 +22,8 @@ def capture_audio(
     sample_rate,
     audio_queue,
     stop_event,
-    duration=None
+    duration=None,
+    playback_event=None
 ):
 
     frames_per_block = int(
@@ -59,6 +60,10 @@ def capture_audio(
     voice_blocks = 0
     chunk_id = 0
     block_index = 0
+    was_suspended = False
+
+    def capture_suspended():
+        return playback_event is not None and playback_event.is_set()
 
     def emit_chunk(reason):
 
@@ -129,6 +134,8 @@ def capture_audio(
                 ):
                     break
 
+                muted_before_read = capture_suspended()
+
                 block, overflowed = stream.read(
                     frames_per_block
                 )
@@ -140,6 +147,27 @@ def capture_audio(
                     )
 
                 block_index += 1
+
+                # Keep draining the microphone during playback. Never feed
+                # speaker audio or a partially captured segment to Whisper.
+                if muted_before_read or capture_suspended():
+                    if not was_suspended:
+                        print("[CAPTURE] Suspendue pendant le commentaire.")
+                    was_suspended = True
+                    active_blocks = []
+                    pre_roll.clear()
+                    silence_blocks = 0
+                    voice_blocks = 0
+                    continue
+
+                if was_suspended:
+                    # Discard any complete blocks still buffered by PortAudio.
+                    if stream.read_available >= frames_per_block:
+                        continue
+                    was_suspended = False
+                    print("[CAPTURE] Écoute réactivée.")
+                    # Drop the transition block as an extra echo margin.
+                    continue
 
                 rms = np.sqrt(
                     np.mean(block ** 2)
@@ -210,7 +238,7 @@ def capture_audio(
             print("\nArrêt demandé.")
 
         # Flush remaining speech
-        if active_blocks:
+        if active_blocks and not capture_suspended():
 
             if voice_blocks >= min_voice_blocks:
 

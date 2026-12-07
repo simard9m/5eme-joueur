@@ -7,6 +7,9 @@ import sounddevice as sd
 from .audio_capture import capture_audio
 from .speech_to_text import SpeechToText, prepare_audio
 from .stt_context import build_stt_prompt
+from .tts_client import play_audio
+
+ECHO_TAIL_SECONDS = 0.3
 
 
 class AudioService:
@@ -17,6 +20,8 @@ class AudioService:
 
         self.lock = threading.Lock()
         self.stop_event = threading.Event()
+        self.playback_event = threading.Event()
+        self.playback_lock = threading.Lock()
 
         self.thread = None
 
@@ -62,8 +67,28 @@ class AudioService:
                 "input_device": self.input_device,
                 "transcript_count": self.transcript_count,
                 "last_transcript": self.last_transcript,
-                "last_error": self.last_error
+                "last_error": self.last_error,
+                "capture_suspended": self.playback_event.is_set()
             }
+
+    def play_commentary(self, audio, should_play=None):
+        # Do not stop or reload Whisper: only discard microphone blocks
+        # while the speaker is active and during the short echo tail.
+        with self.playback_lock:
+            if should_play is not None and not should_play():
+                return False
+
+            self.playback_event.set()
+            try:
+                if should_play is not None and not should_play():
+                    return False
+                play_audio(audio)
+                return True
+            finally:
+                try:
+                    time.sleep(ECHO_TAIL_SECONDS)
+                finally:
+                    self.playback_event.clear()
 
     def start(self, input_device):
 
@@ -193,7 +218,8 @@ class AudioService:
                 sample_rate=sample_rate,
                 audio_queue=audio_queue,
                 stop_event=self.stop_event,
-                duration=None
+                duration=None,
+                playback_event=self.playback_event
             )
 
         except Exception as error:

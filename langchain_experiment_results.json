@@ -1,0 +1,54 @@
+[
+    {
+        "comment": "Beast Within annoncé sur Balan ! S’il résout, le chevalier se fera transformer en bête 3/3, c’est pas la fin du monde mais ça fait un sacré changement de garde‑robe.",
+        "latency": 0.6226751999929547,
+        "input_tokens": 816,
+        "output_tokens": 98,
+        "total_tokens": 914,
+        "word_count": 30,
+        "silent": false,
+        "finish_reason": "stop",
+        "test": "Beast Within - Essai 1",
+        "model": "openai/gpt-oss-120b",
+        "framework": "LangChain"
+    },
+    {
+        "comment": "Beast Within est annoncé sur Balan ! Si ça résout, le chevalier devra troquer son armure contre une bête de 3/3.",
+        "latency": 0.4730885000899434,
+        "input_tokens": 816,
+        "output_tokens": 93,
+        "total_tokens": 909,
+        "word_count": 21,
+        "silent": false,
+        "finish_reason": "stop",
+        "test": "Beast Within - Essai 2",
+        "model": "openai/gpt-oss-120b",
+        "framework": "LangChain"
+    },
+    {
+        "comment": "Beast Within est annoncé sur Balan ! Si ça résout, son chevalier va se transformer en bête… et on va avoir besoin d’un nouveau GPS pour le retrouver.",
+        "latency": 0.3511581998318434,
+        "input_tokens": 816,
+        "output_tokens": 94,
+        "total_tokens": 910,
+        "word_count": 28,
+        "silent": false,
+        "finish_reason": "stop",
+        "test": "Beast Within - Essai 3",
+        "model": "openai/gpt-oss-120b",
+        "framework": "LangChain"
+    },
+    {
+        "comment": "AYOYE ! Balan, Wandering Knight vient de perdre 14 points de vie! À ce rythme, même son chevalier d’ombre va demander un prêt bancaire.",
+        "latency": 0.35159939993172884,
+        "input_tokens": 753,
+        "output_tokens": 88,
+        "total_tokens": 841,
+        "word_count": 24,
+        "silent": false,
+        "finish_reason": "stop",
+        "test": "Variation des PV",
+        "model": "openai/gpt-oss-120b",
+        "framework": "LangChain"
+    }
+]

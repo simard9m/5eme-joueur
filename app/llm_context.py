@@ -114,6 +114,7 @@ def build_llm_context(store):
         })
 
     return {
+        "game_id": context["game_id"],
         "generated_at": now.isoformat(),
 
         "context_window_seconds": (

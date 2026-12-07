@@ -20,11 +20,17 @@ from datetime import datetime, timezone
 from .audio_service import AudioService
 from .context import build_context
 from .llm_context import build_llm_context
+from .commentary import generate_commentary
+from groq import APIError, RateLimitError
+from .commentary_engine import CommentaryEngine
 
 BASE = Path(__file__).resolve().parent
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
 Commander = Annotated[str, StringConstraints(strip_whitespace=True, max_length=120)]
 
+class CommentaryInput(BaseModel):
+    external_processing_confirmed: bool = False
+    include_transcripts: bool = False
 
 class PlayerInput(BaseModel):
     name: Name | None = None
@@ -102,6 +108,7 @@ class LifeChange(GameAction):
 def create_app(db_path=None):
     store = GameStore(db_path or os.environ.get('GAME_DB', BASE.parent / 'data' / 'game.sqlite3'))
     audio_service = AudioService(store)
+    commentary_engine = CommentaryEngine(store)
     app = FastAPI(title='Le cinquième joueur', version='0.2.0')
 
     @app.get('/api/game')
@@ -321,7 +328,8 @@ def create_app(db_path=None):
 
 
     @app.on_event("shutdown")
-    def shutdown_audio():
+    def shutdown_services():
+        commentary_engine.stop(wait=True)
         audio_service.stop(wait=True)
         
     @app.get("/api/admin/commentary/context",dependencies=[Depends(local_admin)])
@@ -351,13 +359,101 @@ def create_app(db_path=None):
                 status_code=409,
                 detail=str(error)
             ) from error
+            
+    @app.post("/api/admin/commentary/generate",dependencies=[Depends(local_admin)])
+    def commentary_generate(data: CommentaryInput):
 
+        if not data.external_processing_confirmed:
+
+            raise HTTPException(
+                status_code=403,
+                detail=(
+                    "Le traitement externe des données "
+                    "doit être autorisé."
+                )
+            )
+
+        try:
+
+            return generate_commentary(
+                store,
+                include_transcripts=data.include_transcripts
+            )
+
+        except ValueError as error:
+
+            raise HTTPException(
+                status_code=409,
+                detail=str(error)
+            ) from error
+
+        except RateLimitError as error:
+
+            raise HTTPException(
+                status_code=429,
+                detail="Quota Groq atteint."
+            ) from error
+
+        except APIError as error:
+
+            raise HTTPException(
+                status_code=502,
+                detail="Erreur de communication avec Groq."
+            ) from error
+
+        except RuntimeError as error:
+
+            raise HTTPException(
+                status_code=502,
+                detail=str(error)
+            ) from error
+    @app.post("/api/admin/commentary/start",dependencies=[Depends(local_admin)])
+    def commentary_start(data: CommentaryInput):
+        
+        try:
+
+            return commentary_engine.start(
+                external_processing_confirmed=(
+                    data.external_processing_confirmed
+                ),
+                include_transcripts=data.include_transcripts
+            )
+
+        except PermissionError as error:
+
+            raise HTTPException(
+                status_code=403,
+                detail=str(error)
+            ) from error
+
+        except (RuntimeError, ValueError) as error:
+
+            raise HTTPException(
+                status_code=409,
+                detail=str(error)
+            ) from error
+            
+    @app.post("/api/admin/commentary/stop",dependencies=[Depends(local_admin)])
+    def commentary_stop():
+
+        return commentary_engine.stop()
+    
+    @app.get("/api/admin/commentary/status", dependencies=[Depends(local_admin)])
+    def commentary_status():
+
+        return commentary_engine.status()
 
     app.mount('/', StaticFiles(directory=BASE / 'static', html=True), name='frontend')
     return app
 
 
 app = create_app()
+
+
+
+    
+
+
 
 
 

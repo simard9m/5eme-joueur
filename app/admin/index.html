@@ -29,6 +29,28 @@
 #audio-panel .audio-history li time{font-size:.75rem}
 @media(max-width:700px){#audio-panel .audio-layout{grid-template-columns:1fr;gap:12px}}
 @media(max-width:400px){#audio-panel .audio-device-row{flex-direction:column}#audio-panel .audio-history li{flex-direction:column;gap:3px}}
+
+#commentary-panel{margin-bottom:16px;min-width:0}
+#commentary-panel .commentary-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+#commentary-panel .commentary-state{font-size:.78rem;font-weight:650;border:1px solid var(--line);background:var(--bg);color:var(--muted);padding:6px 11px;border-radius:999px;display:inline-flex;align-items:center;gap:7px}
+#commentary-panel .commentary-state::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor;flex-shrink:0}
+#commentary-panel .commentary-state[data-state="running"]{color:var(--accent);border-color:var(--accent)}
+#commentary-panel .commentary-state[data-state="starting"],#commentary-panel .commentary-state[data-state="stopping"]{color:#f2cf91;border-color:#88774d}
+#commentary-panel .commentary-state[data-state="error"],#commentary-panel .commentary-state[data-state="unknown"]{color:#ffb6a9}
+#commentary-panel .commentary-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:20px;margin-top:16px}
+#commentary-panel .commentary-layout>div{min-width:0}
+#commentary-panel .commentary-consent{align-items:flex-start;line-height:1.5;margin:12px 0}
+#commentary-panel .commentary-consent input{flex-shrink:0;margin:3px 0 0;accent-color:var(--accent)}
+#commentary-panel .commentary-actions button{flex:1;min-width:140px}
+#commentary-panel #commentary-stop:not(:disabled){background:#633d3b;color:#ffded7;border-color:#a9655d}
+#commentary-panel .commentary-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#commentary-panel .commentary-metrics>div{background:var(--bg);border:1px solid var(--line);padding:10px;border-radius:8px;min-width:0}
+#commentary-panel .commentary-metrics span,#commentary-panel .commentary-label{font-size:.8rem;color:var(--muted);display:block;overflow-wrap:anywhere}
+#commentary-panel .commentary-metrics strong{display:block;font-size:1.25rem;margin-top:4px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#commentary-panel .commentary-text{border:1px solid var(--line);background:var(--bg);padding:12px;border-radius:8px;min-height:68px;overflow-wrap:anywhere;white-space:pre-wrap;font-size:.95rem;line-height:1.5}
+#commentary-panel .commentary-error{color:#ffb6a9;font-size:.85rem;overflow-wrap:anywhere;white-space:pre-wrap}
+@media(max-width:700px){#commentary-panel .commentary-layout{grid-template-columns:1fr;gap:12px}}
+@media(max-width:400px){#commentary-panel .commentary-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style></head><body>
 <header><div><p class="eyebrow">LE CINQUIÈME JOUEUR · V0.2.0</p><h1>Administration</h1></div><a href="/" class="nav">Ouvrir le tracker ↗</a></header>
 <main><div id="admin-status" class="toast-region" aria-label="Notifications"></div><section class="stats"><article><span>Profils actifs</span><strong id="profile-count">—</strong></article><article><span>Decks disponibles</span><strong id="deck-count">—</strong></article><article><span>Partie active</span><strong id="active-game">—</strong></article></section>
@@ -70,9 +92,44 @@
   </div>
 </section>
 
+<section id="commentary-panel" class="admin-panel" aria-labelledby="commentary-heading">
+  <div class="commentary-head">
+    <div><p class="eyebrow">COMMENTATEUR AUTONOME · LANGCHAIN + GROQ</p><h2 id="commentary-heading">Le cinquième joueur</h2></div>
+    <span id="commentary-state" class="commentary-state" data-state="unknown" role="status">Connexion…</span>
+  </div>
+  <p class="hint">Le moteur détecte les événements intéressants et génère des commentaires automatiquement. Pour cette version, les commentaires sont affichés en texte; la synthèse vocale n’est pas encore intégrée.</p>
+  <div class="commentary-layout">
+    <div>
+      <label class="check commentary-consent"><input id="commentary-transcripts" type="checkbox" disabled> Inclure les transcriptions vocales et les connaissances Oracle associées.</label>
+      <p class="hint">Sans cette option, seuls l’état du jeu et les événements filtrés du tracker sont utilisés. Avec cette option, les transcriptions peuvent contenir des renseignements personnels. Démarre Whisper séparément si nécessaire.</p>
+      <label class="check commentary-consent"><input id="commentary-consent" type="checkbox" disabled> Tous les joueurs présents autorisent l’envoi à Groq des données de cette partie sélectionnées ci-dessus, y compris les transcriptions si cette option est activée.</label>
+      <div class="actions commentary-actions">
+        <button id="commentary-start" type="button" disabled>Démarrer le commentateur</button>
+        <button id="commentary-stop" type="button" class="secondary" disabled>Arrêter</button>
+      </div>
+      <p id="commentary-message" class="hint" role="status">Vérification du moteur…</p>
+      <p id="commentary-error" class="commentary-error" role="alert" hidden></p>
+    </div>
+    <div>
+      <div class="commentary-metrics">
+        <div><span>Partie liée</span><strong id="commentary-game">—</strong></div>
+        <div><span>Commentaires</span><strong id="commentary-count">—</strong></div>
+        <div><span>Tentatives</span><strong id="commentary-attempts">—</strong></div>
+        <div><span>Tokens · session</span><strong id="commentary-tokens">—</strong></div>
+        <div><span>Latence récente</span><strong id="commentary-latency">—</strong></div>
+        <div><span>Voix incluse</span><strong id="commentary-mode">—</strong></div>
+      </div>
+      <p class="commentary-label">Dernier commentaire généré de la session</p>
+      <div id="commentary-last" class="commentary-text" aria-live="polite">Aucun commentaire.</div>
+      <p class="hint">Dernière décision : <span id="commentary-reason">—</span></p>
+      <p class="hint" id="commentary-result">Dernière tentative : —</p>
+      <p class="hint">Les compteurs sont réinitialisés à chaque démarrage du moteur et ne représentent pas le quota total Groq.</p>
+    </div>
+  </div>
+</section>
 <div class="admin-grid"><section class="admin-panel"><h2>Joueurs</h2><p class="hint">Crée un profil permanent par joueur. Les profils archivés ne sont plus proposés dans le tracker.</p><form id="profile-form"><label>Nom du joueur<input id="profile-name" maxlength="60" required></label><label class="check"><input type="checkbox" id="profile-archived"> Archivé</label><div class="actions"><button id="save-profile">Ajouter le joueur</button><button type="button" id="cancel-profile" class="secondary" hidden>Annuler</button></div></form><div id="profile-list" class="library-list"></div></section>
 <section class="admin-panel"><h2>Bibliothèque de decks</h2><p class="hint">Colle une decklist exportée ou charge un fichier texte. Clique sur Analyser après avoir enregistré ou modifié un deck.</p><form id="deck-form"><label>Propriétaire<select id="deck-owner" required></select></label><label>Nom du deck<input id="deck-name" required maxlength="60" placeholder="Ex. : Mon deck Zenos"></label><label>Commandant(s)<input id="deck-commander" maxlength="120" placeholder="Ex. : Zenos yae Galvus"></label><label>Decklist<textarea id="deck-list" required maxlength="100000" rows="9" placeholder="1 Sol Ring&#10;1 Arcane Signet&#10;10 Swamp"></textarea></label><label>Importer un fichier .txt<input type="file" id="deck-file" accept=".txt,text/plain"></label><label class="check"><input type="checkbox" id="deck-archived"> Archivé</label><div class="actions"><button id="save-deck">Enregistrer le deck</button><button type="button" id="cancel-deck" class="secondary" hidden>Annuler</button></div></form><div id="deck-library" class="library-list"></div></section></div>
-<section class="admin-panel future"><h2>Commentateur IA</h2><p class="hint">À venir : construction du contexte, modèle LLM, personnalités et synthèse vocale. La reconnaissance vocale locale est disponible ci-dessus.</p></section></main><script src="/admin.js?v=3" defer></script><script>
+</main><script src="/admin.js?v=3" defer></script><script>
 (() => {
   'use strict';
   const byId = id => document.getElementById('audio-' + id);
@@ -221,4 +278,101 @@
   pollHistory();
   setInterval(() => { poll(); pollHistory(); }, 1000);
 })();
-</script></body></html>
+</script>
+<script>
+(() => {
+  'use strict';
+  const ui = Object.fromEntries(['state','transcripts','consent','start','stop','message','error','game','count','attempts','tokens','latency','mode','last','reason','result'].map(id => [id, document.getElementById('commentary-'+id)]));
+  const endpoint = '/api/admin/commentary';
+  const labels = {idle:'À l’arrêt', starting:'Démarrage…', running:'Actif', stopping:'Arrêt en cours…', error:'Erreur', unknown:'État inconnu'};
+  const reasons = {no_new_activity:'Aucune nouvelle activité', cooldown:'Délai entre interventions', significant_life_change:'Variation importante des PV', card_mention:'Mention de carte', game_related_speech:'Conversation liée à Magic', low_importance:'Activité peu importante', game_changed:'La partie a changé', no_recent_activity:'Aucune activité récente', model_selected_silence:'Silence choisi par le modèle', word_limit_exceeded:'Limite de mots dépassée'};
+  let snapshot = null, statusError = '', actionError = '', commanding = false, polling = false, epoch = 0;
+  let activeGame = null, gameKnown = false;
+  const fmt = value => typeof value === 'number' && Number.isFinite(value) ? value.toLocaleString('fr-CA') : '—';
+  async function request(url, method='GET', body) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    try {
+      const options = {method, cache:'no-store', signal:controller.signal};
+      if (body !== undefined) { options.headers = {'Content-Type':'application/json'}; options.body = JSON.stringify(body); }
+      const response = await fetch(url, options);
+      let data;
+      try { data = await response.json(); } catch { throw new Error('Réponse invalide du serveur ('+response.status+').'); }
+      if (!response.ok) throw new Error(typeof data.detail === 'string' ? data.detail : 'Erreur HTTP '+response.status+'.');
+      return data;
+    } catch (error) {
+      if (error.name === 'AbortError') throw new Error('Le serveur ne répond pas dans le délai prévu.');
+      throw error;
+    } finally { clearTimeout(timer); }
+  }
+  function setText(element, text) { if (element.textContent !== String(text)) element.textContent = text; }
+  function render() {
+    const state = !snapshot || statusError || !Object.hasOwn(labels,snapshot.state) ? 'unknown' : snapshot.state;
+    const canStart = state === 'idle' || state === 'error';
+    const locked = commanding || !canStart;
+    ui.state.textContent = labels[state]; ui.state.dataset.state = state;
+    ui.transcripts.disabled = locked;
+    ui.consent.disabled = locked || !gameKnown || activeGame == null;
+    ui.start.disabled = locked || !gameKnown || activeGame == null || !ui.consent.checked;
+    ui.stop.disabled = commanding || !['starting','running','unknown'].includes(state);
+    const notes = {idle:'Prêt à démarrer. Les anciennes activités sont ignorées au démarrage.',starting:'Démarrage du moteur…',running:'Surveillance automatique des nouveaux événements. Délai minimal entre les tentatives : 45 secondes.',stopping:'Arrêt demandé. Une requête déjà en cours peut devoir se terminer.',error:'Le moteur a rencontré une erreur. Vérifie le terminal avant de redémarrer.',unknown:'Impossible de confirmer l’état du moteur.'};
+    ui.message.textContent = commanding ? 'Commande en cours…' : canStart && gameKnown && activeGame == null ? 'Démarre une partie avant d’activer le commentateur.' : canStart && snapshot?.last_reason === 'game_changed' ? 'Nouvelle partie détectée. Renouvelle le consentement avant de redémarrer.' : notes[state];
+    ui.game.textContent = snapshot?.game_id == null ? '—' : '#'+snapshot.game_id;
+    ui.count.textContent = fmt(snapshot?.comment_count);
+    ui.attempts.textContent = fmt(snapshot?.attempt_count);
+    ui.tokens.textContent = fmt(snapshot?.total_tokens);
+    const latency = snapshot?.last_result?.latency;
+    ui.latency.textContent = typeof latency === 'number' && Number.isFinite(latency) ? fmt(Math.round(latency*1000))+' ms' : '—';
+    ui.mode.textContent = snapshot?.game_id == null ? '—' : snapshot.include_transcripts ? 'Oui' : 'Non';
+    setText(ui.last, snapshot?.last_comment || 'Aucun commentaire.');
+    ui.reason.textContent = reasons[snapshot?.last_reason] || snapshot?.last_reason || '—';
+    const result = snapshot?.last_result;
+    ui.result.textContent = 'Dernière tentative : '+(!result ? '—' : result.silent ? 'silence ('+(reasons[result.reason] || result.reason || 'raison inconnue')+')' : 'commentaire généré');
+    const errors = [actionError,statusError,snapshot?.last_error].filter(Boolean);
+    ui.error.textContent = [...new Set(errors)].join('\n'); ui.error.hidden = !errors.length;
+  }
+  function updateGame(game) {
+    if (!gameKnown || activeGame !== game) ui.consent.checked = false;
+    activeGame = game; gameKnown = true;
+  }
+  async function poll() {
+    if (polling || commanding) return;
+    polling = true;
+    const version = epoch;
+    try {
+      const [next,game] = await Promise.all([request(endpoint+'/status'),request('/api/game')]);
+      if (version !== epoch) return;
+      snapshot = next; updateGame(game.game_id ?? null); statusError = '';
+      if (['starting','running','stopping'].includes(next.state)) { ui.transcripts.checked = !!next.include_transcripts; ui.consent.checked = false; }
+    } catch (error) {
+      if (version === epoch) { statusError = 'Statut : '+error.message; gameKnown = false; ui.consent.checked = false; }
+    } finally { polling = false; render(); }
+  }
+  async function command(action) {
+    if (commanding || (action === 'start' && ui.start.disabled) || (action === 'stop' && ui.stop.disabled)) return;
+    const consentGame = activeGame;
+    const include = ui.transcripts.checked;
+    commanding = true; epoch++; actionError = ''; render();
+    try {
+      if (action === 'start') {
+        const game = await request('/api/game'); updateGame(game.game_id ?? null);
+        if (activeGame !== consentGame || activeGame == null || !ui.consent.checked) throw new Error('La partie a changé. Confirme de nouveau le consentement.');
+        snapshot = await request(endpoint+'/start','POST',{external_processing_confirmed:true, include_transcripts:include});
+        // Stop if a game switch raced with the start request.
+        if (snapshot.game_id !== consentGame) {
+          snapshot = await request(endpoint+'/stop','POST');
+          throw new Error('La partie a changé au démarrage. Confirme de nouveau le consentement.');
+        }
+      } else { snapshot = await request(endpoint+'/stop','POST'); }
+      statusError = '';
+    } catch (error) { actionError = 'Commande : '+error.message; statusError = 'État à confirmer après la commande.'; }
+    finally { ui.consent.checked = false; commanding = false; render(); await poll(); }
+  }
+  ui.transcripts.addEventListener('change', () => {ui.consent.checked = false; render();});
+  ui.consent.addEventListener('change', render);
+  ui.start.addEventListener('click', () => command('start'));
+  ui.stop.addEventListener('click', () => command('stop'));
+  render(); poll(); setInterval(poll, 1000);
+})();
+</script>
+</body></html>

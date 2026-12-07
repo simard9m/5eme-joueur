@@ -28,6 +28,7 @@ class AudioService:
         self.state = "idle"
         self.game_id = None
         self.input_device = None
+        self.output_device = None
 
         self.transcript_count = 0
         self.last_transcript = None
@@ -57,6 +58,32 @@ class AudioService:
 
         return results
     
+    @staticmethod
+    def list_output_devices():
+        hostapis = sd.query_hostapis()
+        return [
+            {"id": index, "name": device["name"],
+             "hostapi": hostapis[device["hostapi"]]["name"],
+             "channels": device["max_output_channels"],
+             "sample_rate": device["default_samplerate"]}
+            for index, device in enumerate(sd.query_devices())
+            if device["max_output_channels"] > 0
+        ]
+
+    def output_settings(self):
+        devices = self.list_output_devices()
+        with self.lock:
+            selected = self.output_device
+        return {"output_device": selected, "devices": devices}
+
+    def set_output_device(self, output_device):
+        if output_device is not None:
+            if not any(d["id"] == output_device for d in self.list_output_devices()):
+                raise ValueError("Périphérique de sortie introuvable.")
+        with self.lock:
+            self.output_device = output_device
+        return {"output_device": output_device}
+
     def status(self):
 
         with self.lock:
@@ -65,6 +92,7 @@ class AudioService:
                 "state": self.state,
                 "game_id": self.game_id,
                 "input_device": self.input_device,
+                "output_device": self.output_device,
                 "transcript_count": self.transcript_count,
                 "last_transcript": self.last_transcript,
                 "last_error": self.last_error,
@@ -82,7 +110,12 @@ class AudioService:
             try:
                 if should_play is not None and not should_play():
                     return False
-                play_audio(audio)
+                with self.lock:
+                    device = self.output_device
+                if device is None:
+                    play_audio(audio)
+                else:
+                    play_audio(audio, output_device=device)
                 return True
             finally:
                 try:

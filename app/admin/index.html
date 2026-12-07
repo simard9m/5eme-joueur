@@ -97,7 +97,7 @@
     <div><p class="eyebrow">COMMENTATEUR AUTONOME · LANGCHAIN + GROQ</p><h2 id="commentary-heading">Le cinquième joueur</h2></div>
     <span id="commentary-state" class="commentary-state" data-state="unknown" role="status">Connexion…</span>
   </div>
-  <p class="hint">Le moteur détecte les événements intéressants et génère des commentaires automatiquement. Pour cette version, les commentaires sont affichés en texte; la synthèse vocale n’est pas encore intégrée.</p>
+  <p class="hint">Le moteur détecte les événements intéressants et génère des commentaires automatiquement. Les commentaires sont affichés en texte et lus sur la sortie audio sélectionnée si le service TTS local est disponible.</p>
   <div class="commentary-layout">
     <div>
       <label class="check commentary-consent"><input id="commentary-transcripts" type="checkbox" disabled> Inclure les transcriptions vocales et les connaissances Oracle associées.</label>
@@ -106,6 +106,15 @@
       <div class="actions commentary-actions">
         <button id="commentary-start" type="button" disabled>Démarrer le commentateur</button>
         <button id="commentary-stop" type="button" class="secondary" disabled>Arrêter</button>
+      </div>
+      <div id="tts-output-controls" style="margin-top:16px">
+        <label for="tts-output-device">Sortie audio du commentateur</label>
+        <select id="tts-output-device" disabled><option value="">Sortie par défaut de Windows</option></select>
+        <div class="actions" style="flex-wrap:wrap">
+          <button id="tts-output-refresh" type="button" class="secondary">Actualiser les sorties</button>
+          <button id="tts-output-test" type="button" class="secondary" disabled>Tester la sortie</button>
+        </div>
+        <p id="tts-output-message" class="hint" role="status">Chargement des sorties audio…</p>
       </div>
       <p id="commentary-message" class="hint" role="status">Vérification du moteur…</p>
       <p id="commentary-error" class="commentary-error" role="alert" hidden></p>
@@ -373,6 +382,68 @@
   ui.start.addEventListener('click', () => command('start'));
   ui.stop.addEventListener('click', () => command('stop'));
   render(); poll(); setInterval(poll, 1000);
+})();
+</script>
+<script>
+(() => {
+  'use strict';
+  const select = document.getElementById('tts-output-device');
+  const refresh = document.getElementById('tts-output-refresh');
+  const test = document.getElementById('tts-output-test');
+  const message = document.getElementById('tts-output-message');
+  const endpoint = '/api/admin/audio/output';
+  let busy = false, loaded = false, selected = '';
+  async function request(path = '', method = 'GET', body) {
+    const response = await fetch(endpoint + path, {
+      method, cache: 'no-store',
+      ...(body === undefined ? {} : {headers: {'Content-Type':'application/json'}, body:JSON.stringify(body)})
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(typeof data.detail === 'string' ? data.detail : 'Requête refusée.');
+    return data;
+  }
+  function render() {
+    select.disabled = busy || !loaded;
+    refresh.disabled = busy;
+    test.disabled = busy || !loaded;
+  }
+  async function action(fn) {
+    if (busy) return;
+    busy = true; render();
+    try { await fn(); }
+    catch (e) { message.textContent = e.message; }
+    finally { busy = false; render(); }
+  }
+  async function load() {
+    await action(async () => {
+      loaded = false;
+      const data = await request();
+      selected = data.output_device == null ? '' : String(data.output_device);
+      select.replaceChildren(new Option('Sortie par défaut de Windows', ''));
+      for (const d of data.devices) select.add(new Option(d.name + ' — ' + d.hostapi, String(d.id)));
+      if (selected !== '' && !data.devices.some(d => String(d.id) === selected)) {
+        select.add(new Option('Sortie sélectionnée indisponible', selected));
+        message.textContent = 'La sortie sélectionnée est indisponible. Choisis une autre sortie.';
+      } else { message.textContent = 'Choisis une sortie puis teste-la.'; }
+      select.value = selected; loaded = true;
+    });
+  }
+  refresh.addEventListener('click', load);
+  select.addEventListener('change', () => {
+    const next = select.value;
+    action(async () => {
+      try {
+        await request('', 'PUT', {output_device: next === '' ? null : Number(next)});
+        selected = next; message.textContent = 'Sortie audio enregistrée pour cette session.';
+      } catch (e) { select.value = selected; throw e; }
+    });
+  });
+  test.addEventListener('click', () => action(async () => {
+    message.textContent = 'Test sonore en cours…';
+    await request('/test', 'POST');
+    message.textContent = 'Test terminé. As-tu entendu les deux notes ?';
+  }));
+  load();
 })();
 </script>
 </body></html>

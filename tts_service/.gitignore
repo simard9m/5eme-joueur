@@ -1,0 +1,5 @@
+# Keep authorized voice references private and outside source control.
+*.wav
+vercheval.txt
+__pycache__/
+*.log

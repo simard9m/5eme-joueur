@@ -23,7 +23,7 @@ from .llm_context import build_llm_context
 from .commentary import generate_commentary
 from groq import APIError, RateLimitError
 from .commentary_engine import CommentaryEngine
-from .tts_client import synthesize
+from .tts_client import synthesize, make_test_audio
 
 BASE = Path(__file__).resolve().parent
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
@@ -55,6 +55,10 @@ class DeckInput(BaseModel):
 
 class AudioStartInput(BaseModel):
     input_device: int = Field(ge=0, strict=True)
+
+
+class AudioOutputInput(BaseModel):
+    output_device: int | None = Field(ge=0, strict=True)
 
 
 class TranscriptInput(BaseModel):
@@ -310,6 +314,31 @@ def create_app(db_path=None):
     def audio_devices():
         return audio_service.list_devices()
 
+
+    @app.get("/api/admin/audio/output", dependencies=[Depends(local_admin)])
+    def audio_output():
+        try:
+            return audio_service.output_settings()
+        except Exception as error:
+            raise HTTPException(status_code=503, detail="Impossible de lister les sorties audio.") from error
+
+    @app.put("/api/admin/audio/output", dependencies=[Depends(local_admin)])
+    def set_audio_output(data: AudioOutputInput):
+        try:
+            return audio_service.set_output_device(data.output_device)
+        except ValueError as error:
+            raise HTTPException(status_code=400, detail=str(error)) from error
+        except Exception as error:
+            raise HTTPException(status_code=503, detail="Sortie audio indisponible.") from error
+
+    @app.post("/api/admin/audio/output/test", dependencies=[Depends(local_admin)])
+    def test_audio_output():
+        try:
+            audio_service.play_commentary(make_test_audio())
+            return {"played": True}
+        except Exception as error:
+            print("Erreur test sortie audio :", error)
+            raise HTTPException(status_code=503, detail="Lecture impossible. Vérifie le périphérique sélectionné.") from error
 
     @app.get("/api/admin/audio/status", dependencies=[Depends(local_admin)])
     def audio_status():
